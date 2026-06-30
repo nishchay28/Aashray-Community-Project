@@ -1,0 +1,275 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  ADMIN
+  STAFF
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  password  String
+  name      String
+  role      Role     @default(STAFF)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Notification Preferences
+  emailNotificationsEnabled     Boolean @default(true)
+  whatsappNotificationsEnabled  Boolean @default(true)
+  inAppNotificationsEnabled     Boolean @default(true)
+
+  // Relations
+  reminders     Reminder[]     @relation("UserReminders")
+  notifications Notification[]
+}
+
+model Donor {
+  id              String     @id
+  name            String
+  panCard         String?
+  mobile          String
+  alternateNumber String?
+  email           String?
+  address         String?
+  city            String?
+  state           String?
+  dob             DateTime?
+  anniversaryDate DateTime?
+  notes           String?
+  donations       Donation[]
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([name])
+}
+
+model Donation {
+  id           String         @id
+  receipt      String         @unique
+  donorId      String
+  donor        Donor          @relation(fields: [donorId], references: [id], onDelete: Cascade)
+  date         DateTime
+  type         String // Cash, Grocery, Furniture, Clothes, Books, Medical Supplies, Other
+  amount       Float
+  notes        String?
+  items        DonationItem[]
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([donorId])
+}
+
+model DonationItem {
+  id         String   @id @default(uuid())
+  donationId String
+  donation   Donation @relation(fields: [donationId], references: [id], onDelete: Cascade)
+  itemName   String
+  quantity   Float
+  unit       String
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([donationId])
+}
+
+model Inventory {
+  id              String                 @id @default(uuid())
+  name            String                 @unique
+  category        String // Grocery, Furniture, Medicine, Stationery, Clothes, Kitchen Items, Other
+  unit            String
+  currentStock    Float                  @default(0)
+  minimumStock    Float                  @default(0)
+  storageLocation String?
+  notes           String?
+  transactions    InventoryTransaction[]
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  @@index([name])
+}
+
+model InventoryTransaction {
+  id          String    @id @default(uuid())
+  inventoryId String
+  inventory   Inventory @relation(fields: [inventoryId], references: [id], onDelete: Cascade)
+  user        String // Username of the staff/admin who performed it
+  date        DateTime  @default(now())
+  quantity    Float
+  action      String // e.g. "Donation Stock In", "Manual Stock In", "Stock Out"
+  remarks     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([inventoryId])
+}
+
+model Visitor {
+  id              String    @id @default(uuid())
+  date            DateTime
+  name            String
+  address         String?
+  mobile          String
+  persons         Int
+  timeIn          String
+  timeOut         String?
+  meet            String
+  purpose         String
+  remarks         String?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@index([date])
+}
+
+model Child {
+  id              String          @id // e.g. CH-001
+  name            String
+  gender          String
+  dob             DateTime
+  admissionDate   DateTime
+  guardianName    String?
+  guardianContact String?
+  bloodGroup      String?
+  status          String // e.g. "Active", "Schooling", "Rehabilitated"
+  medicalRecords  MedicalRecord[]
+  caseStudies     CaseStudy[]
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  @@index([name])
+}
+
+model MedicalRecord {
+  id             String    @id @default(uuid())
+  childId        String
+  child          Child     @relation(fields: [childId], references: [id], onDelete: Cascade)
+  date           DateTime
+  doctorName     String
+  hospitalName   String?
+  diagnosis      String
+  symptoms       String?
+  medicines      String?
+  treatmentNotes String?
+  followUpDate   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([childId])
+}
+
+model CaseStudy {
+  id                  String   @id @default(uuid())
+  childId             String
+  child               Child    @relation(fields: [childId], references: [id], onDelete: Cascade)
+  familyBackground    String?
+  educationStatus     String?
+  behaviourNotes      String?
+  psychologicalNotes  String?
+  progressNotes       String?
+  counsellorNotes     String?
+  rehabilitationNotes String?
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  @@index([childId])
+}
+
+model Event {
+  id          String   @id @default(uuid())
+  name        String
+  date        DateTime
+  type        String
+  description String?
+  budget      Float?
+  coordinator String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Reminder {
+  id                String            @id @default(uuid())
+  title             String
+  purpose           String?
+  description       String?
+  personResponsible String?
+  email             String
+  reminderDate      DateTime
+  reminderTime      String // e.g. "14:30"
+  priority          String // Low, Medium, High, Urgent
+  status            String // Pending, Sent, Completed, Cancelled, Overdue
+  repeatType        String            @default("None") // None, Daily, Weekly, Monthly, Yearly
+  notes             String?
+  createdBy         String?
+  escalated         Boolean           @default(false)
+  completedAt       DateTime?
+  completedBy       String?
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  // Assigned User relation
+  assignedUserId String?
+  assignedUser   User?             @relation(fields: [assignedUserId], references: [id], name: "UserReminders", onDelete: SetNull)
+
+  // Relations
+  notificationLogs NotificationLog[]
+  history          ReminderHistory[]
+}
+
+model Notification {
+  id         String   @id @default(uuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title      String
+  message    String
+  readStatus Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+}
+
+model NotificationLog {
+  id               String   @id @default(uuid())
+  reminderId       String
+  reminder         Reminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  notificationType String
+  recipient        String
+  status           String
+  responseMessage  String?
+  sentAt           DateTime @default(now())
+
+  @@index([reminderId])
+}
+
+model ReminderHistory {
+  id          String   @id @default(uuid())
+  reminderId  String
+  reminder    Reminder @relation(fields: [reminderId], references: [id], onDelete: Cascade)
+  action      String // e.g. "Created", "Updated", "Completed", "Cancelled", "Rescheduled"
+  oldValue    String?
+  newValue    String?
+  performedBy String // username of the person who performed the action
+  createdAt   DateTime @default(now())
+
+  @@index([reminderId])
+}
+
+model WhatsappLog {
+  id          String   @id @default(uuid())
+  donorId     String?
+  donorName   String
+  phoneNumber String
+  messageType String
+  message     String
+  status      String
+  sentDate    DateTime @default(now())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
