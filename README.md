@@ -107,3 +107,8 @@ Change these passwords immediately after deployment.
 3. Change both seeded account passwords.
 4. Configure CORS and HTTPS for the deployment domain.
 5. Back up PostgreSQL regularly.
+
+
+## Collaborators
+
+- [kaavyag07](https://github.com/kaavyag07)
